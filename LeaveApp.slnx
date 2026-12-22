@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LeaveApp.Application/LeaveApp.Application.csproj" />
+    <Project Path="src/LeaveApp.Domain/LeaveApp.Domain.csproj" />
+    <Project Path="src/LeaveApp.Infrastructure/LeaveApp.Infrastructure.csproj" />
+    <Project Path="src/LeaveApp.Web/LeaveApp.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LeaveApp.Tests/LeaveApp.Tests.csproj" />
+  </Folder>
+</Solution>
