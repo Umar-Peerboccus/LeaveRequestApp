@@ -1,4 +1,5 @@
 using LeaveApp.Application.Abstractions;
+using LeaveApp.Infrastructure.Holidays;
 using LeaveApp.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +16,10 @@ public static class DependencyInjection
 
         services.AddDbContextFactory<AppDbContext>(options => options.UseSqlite(connectionString));
         services.AddSingleton<IAppDbContextFactory, AppDbContextFactory>();
+
+        // Public holidays from appsettings (Options pattern), same for every user → singleton
+        services.Configure<PublicHolidayOptions>(configuration.GetSection(PublicHolidayOptions.SectionName));
+        services.AddSingleton<IHolidayCalendar, ConfigHolidayCalendar>();
 
         return services;
     }
