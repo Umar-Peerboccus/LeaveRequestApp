@@ -1,0 +1,129 @@
+@page "/request"
+@implements IDisposable
+@using LeaveApp.Application.Abstractions
+@using LeaveApp.Application.LeaveRequests.RequestLeave
+@using LeaveApp.Domain
+@using LeaveApp.Web.Models
+@inject IMediator Mediator
+@inject CurrentUserState CurrentUser
+@inject IHolidayCalendar HolidayCalendar
+@inject TimeProvider TimeProvider
+
+<PageTitle>Request leave</PageTitle>
+
+<h1>Request leave</h1>
+
+@if (CurrentUser.EmployeeId is null)
+{
+    <div class="alert alert-info">Pick a user in the top bar first.</div>
+}
+else
+{
+    <EditForm Model="form" OnValidSubmit="SubmitAsync" FormName="request-leave" class="col-md-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label" for="start">Start date</label>
+            <InputDate id="start" class="form-control" @bind-Value="form.Start" @bind-Value:after="UpdatePreview" min="@today.ToString("yyyy-MM-dd")" />
+            <ValidationMessage For="() => form.Start" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="end">End date</label>
+            <InputDate id="end" class="form-control" @bind-Value="form.End" @bind-Value:after="UpdatePreview" min="@(form.Start?.ToString("yyyy-MM-dd") ?? today.ToString("yyyy-MM-dd"))" />
+            <ValidationMessage For="() => form.End" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="reason">Reason (optional)</label>
+            <InputTextArea id="reason" class="form-control" rows="3" @bind-Value="form.Reason" />
+            <ValidationMessage For="() => form.Reason" class="text-danger" />
+        </div>
+
+        @if (preview is not null)
+        {
+            <p class="@(preview.IsProblem ? "text-danger" : "text-muted")">@preview.Text</p>
+        }
+
+        <button type="submit" class="btn btn-primary" disabled="@submitting">
+            @(submitting ? "Sending…" : "Request leave")
+        </button>
+    </EditForm>
+
+    @if (resultMessage is not null)
+    {
+        <div class="alert @(resultIsSuccess ? "alert-success" : "alert-danger") mt-3 col-md-6">@resultMessage</div>
+    }
+}
+
+@code {
+    private record Preview(string Text, bool IsProblem);
+
+    private RequestLeaveForm form = new();
+    private Preview? preview;
+    private DateOnly today;
+    private bool submitting;
+    private string? resultMessage;
+    private bool resultIsSuccess;
+
+    protected override void OnInitialized()
+    {
+        today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+        CurrentUser.Changed += OnUserChanged;
+    }
+
+    private void UpdatePreview()
+    {
+        resultMessage = null;
+
+        if (form.Start is not DateOnly start || form.End is not DateOnly end)
+        {
+            preview = null;
+            return;
+        }
+
+        preview = end < start
+            ? new Preview("The end date can't be before the start date.", IsProblem: true)
+            : WorkingDayCalculator.Count(start, end, HolidayCalendar.Holidays) switch
+            {
+                0 => new Preview("This period contains no working days.", IsProblem: true),
+                var days => new Preview($"This request is {days} working day(s).", IsProblem: false)
+            };
+    }
+
+    private async Task SubmitAsync()
+    {
+        submitting = true;
+        try
+        {
+            var result = await Mediator.Send(new RequestLeaveCommand(form.Start!.Value, form.End!.Value, form.Reason));
+
+            resultIsSuccess = result.Success;
+            resultMessage = result.Success
+                ? $"Request #{result.RequestId} sent for {result.Days} working day(s). Your manager will review it."
+                : result.Error;
+
+            if (result.Success)
+            {
+                form = new RequestLeaveForm();   // reset the form
+                preview = null;
+            }
+        }
+        finally
+        {
+            submitting = false;
+        }
+    }
+
+    // The user can switch in the top bar while this page is open
+    private void OnUserChanged() => InvokeAsync(() =>
+    {
+        form = new RequestLeaveForm();
+        preview = null;
+        resultMessage = null;
+        StateHasChanged();
+    });
+
+    public void Dispose() => CurrentUser.Changed -= OnUserChanged;
+}
