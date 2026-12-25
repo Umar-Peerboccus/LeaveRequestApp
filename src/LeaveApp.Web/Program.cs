@@ -1,12 +1,20 @@
+using LeaveApp.Application;
+using LeaveApp.Application.Abstractions;
 using LeaveApp.Infrastructure;
 using LeaveApp.Infrastructure.Persistence;
 using LeaveApp.Web.Components;
+using LeaveApp.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// The picked user, one per circuit (browser tab); handlers only see the ICurrentUser interface
+builder.Services.AddScoped<CurrentUserState>();
+builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<CurrentUserState>());
 
 var app = builder.Build();
 
