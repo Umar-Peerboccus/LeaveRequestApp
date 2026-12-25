@@ -1,5 +1,5 @@
 using LeaveApp.Application.Abstractions;
-using LeaveApp.Application.Employees;
+using LeaveApp.Application.Employees.GetEmployees;
 
 namespace LeaveApp.Web.Services;
 
