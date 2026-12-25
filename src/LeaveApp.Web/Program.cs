@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddApplication();
+builder.Services.AddSingleton(TimeProvider.System);   // "now", injectable so it can be faked
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // The picked user, one per circuit (browser tab); handlers only see the ICurrentUser interface

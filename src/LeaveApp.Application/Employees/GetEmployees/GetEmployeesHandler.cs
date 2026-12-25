@@ -17,7 +17,7 @@ public class GetEmployeesHandler(IAppDbContextFactory dbFactory) : IRequestHandl
                 e.Id,
                 e.Name,
                 e.IsManager,
-                e.Manager != null ? e.Manager.Name : null))   // navigation → JOIN, no N+1
+                e.Manager != null ? e.Manager.Name : null))
             .ToListAsync(cancellationToken);
     }
 }
