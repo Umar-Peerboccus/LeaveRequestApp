@@ -19,6 +19,8 @@ else if (requests is null)
 }
 else
 {
+    <LeaveBalanceSummary @ref="balanceSummary" />
+
     @if (message is not null)
     {
         <div class="alert @(messageIsError ? "alert-danger" : "alert-success")">@message</div>
@@ -69,6 +71,7 @@ else
 
 @code {
     private IReadOnlyList<LeaveRequestDto>? requests;
+    private LeaveBalanceSummary? balanceSummary;
     private int? cancellingId;
     private string? message;
     private bool messageIsError;
@@ -95,6 +98,8 @@ else
             message = result.Success ? "Your request has been cancelled." : result.Error;
 
             await LoadAsync();   // show the new status
+            if (result.Success && balanceSummary is not null)
+                await balanceSummary.RefreshAsync();   // cancelled days are free again
         }
         finally
         {

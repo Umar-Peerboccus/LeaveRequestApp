@@ -1,0 +1,48 @@
+@implements IDisposable
+@using LeaveApp.Application.LeaveRequests.GetMyBalance
+@inject IMediator Mediator
+@inject CurrentUserState CurrentUser
+@inject TimeProvider TimeProvider
+
+@if (balance is not null)
+{
+    <div class="alert @(balance.Remaining > 0 ? "alert-light" : "alert-warning") border py-2">
+        <strong>@balance.Remaining</strong> of @balance.Allowance leave days left in @balance.Year
+        <span class="text-muted">(@balance.Used reserved by pending or approved requests)</span>
+    </div>
+}
+
+@code {
+    /// <summary>Year to show; defaults to the current year.</summary>
+    [Parameter] public int? Year { get; set; }
+
+    private BalanceDto? balance;
+    private int loadedYear;
+
+    protected override void OnInitialized() => CurrentUser.Changed += OnUserChanged;
+
+    // Runs on first render AND whenever the parent passes a new Year (e.g. the user picks dates in another year)
+    protected override async Task OnParametersSetAsync()
+    {
+        var year = Year ?? TimeProvider.GetLocalNow().Year;
+        if (year != loadedYear || balance is null)
+            await LoadAsync(year);
+    }
+
+    /// <summary>Called by the parent page after a request is sent or cancelled.</summary>
+    public async Task RefreshAsync()
+    {
+        await LoadAsync(loadedYear == 0 ? TimeProvider.GetLocalNow().Year : loadedYear);
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync(int year)
+    {
+        loadedYear = year;
+        balance = await Mediator.Send(new GetMyBalanceQuery(year));
+    }
+
+    private void OnUserChanged() => InvokeAsync(RefreshAsync);
+
+    public void Dispose() => CurrentUser.Changed -= OnUserChanged;
+}

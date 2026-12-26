@@ -19,6 +19,8 @@
 }
 else
 {
+    <div class="col-md-6"><LeaveBalanceSummary @ref="balanceSummary" Year="balanceYear" /></div>
+
     <EditForm Model="form" OnValidSubmit="SubmitAsync" FormName="request-leave" class="col-md-6">
         <DataAnnotationsValidator />
         <ValidationSummary class="text-danger" />
@@ -61,6 +63,8 @@ else
     private record Preview(string Text, bool IsProblem);
 
     private RequestLeaveForm form = new();
+    private LeaveBalanceSummary? balanceSummary;
+    private int? balanceYear;   // year of the last picked start date (kept after the form resets)
     private Preview? preview;
     private DateOnly today;
     private bool submitting;
@@ -76,6 +80,8 @@ else
     private void UpdatePreview()
     {
         resultMessage = null;
+        if (form.Start is DateOnly picked)
+            balanceYear = picked.Year;   // show the balance of the year being requested
 
         if (form.Start is not DateOnly start || form.End is not DateOnly end)
         {
@@ -107,6 +113,8 @@ else
             if (result.Success)
             {
                 form = new RequestLeaveForm();   // reset the form
+                if (balanceSummary is not null)
+                    await balanceSummary.RefreshAsync();   // the new request reserves days
                 preview = null;
             }
         }
