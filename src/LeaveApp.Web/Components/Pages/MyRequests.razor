@@ -1,0 +1,116 @@
+@page "/my-requests"
+@implements IDisposable
+@using LeaveApp.Application.LeaveRequests.CancelLeaveRequest
+@using LeaveApp.Application.LeaveRequests.GetMyRequests
+@inject IMediator Mediator
+@inject CurrentUserState CurrentUser
+
+<PageTitle>My requests</PageTitle>
+
+<h1>My requests</h1>
+
+@if (CurrentUser.EmployeeId is null)
+{
+    <div class="alert alert-info">Pick a user in the top bar first.</div>
+}
+else if (requests is null)
+{
+    <p><em>Loading…</em></p>
+}
+else
+{
+    @if (message is not null)
+    {
+        <div class="alert @(messageIsError ? "alert-danger" : "alert-success")">@message</div>
+    }
+
+    @if (requests.Count == 0)
+    {
+        <p>You haven't requested any leave yet. <a href="request">Request leave</a></p>
+    }
+    else
+    {
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>From</th>
+                    <th>To</th>
+                    <th class="text-end">Days</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var request in requests)
+                {
+                    <tr @key="request.Id">
+                        <td>@request.Start.ToString("ddd dd MMM yyyy")</td>
+                        <td>@request.End.ToString("ddd dd MMM yyyy")</td>
+                        <td class="text-end">@request.Days</td>
+                        <td>@(request.Reason ?? "—")</td>
+                        <td><StatusBadge Status="request.Status" /></td>
+                        <td class="text-end">
+                            @if (request.CanCancel)
+                            {
+                                <button class="btn btn-sm btn-outline-danger"
+                                        disabled="@(cancellingId is not null)"
+                                        @onclick="() => CancelAsync(request.Id)">
+                                    @(cancellingId == request.Id ? "Cancelling…" : "Cancel")
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private IReadOnlyList<LeaveRequestDto>? requests;
+    private int? cancellingId;
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        CurrentUser.Changed += OnUserChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        requests = CurrentUser.EmployeeId is null
+            ? null
+            : await Mediator.Send(new GetMyRequestsQuery());
+
+    private async Task CancelAsync(int requestId)
+    {
+        cancellingId = requestId;
+        try
+        {
+            var result = await Mediator.Send(new CancelLeaveRequestCommand(requestId));
+
+            messageIsError = !result.Success;
+            message = result.Success ? "Your request has been cancelled." : result.Error;
+
+            await LoadAsync();   // show the new status
+        }
+        finally
+        {
+            cancellingId = null;
+        }
+    }
+
+    // Another user picked in the top bar → show their requests instead
+    private void OnUserChanged() => InvokeAsync(async () =>
+    {
+        message = null;
+        requests = null;
+        StateHasChanged(); 
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => CurrentUser.Changed -= OnUserChanged;
+}

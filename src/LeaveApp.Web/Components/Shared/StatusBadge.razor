@@ -1,0 +1,17 @@
+@using LeaveApp.Domain
+
+<span class="badge @CssClass">@Status</span>
+
+@code {
+    [Parameter, EditorRequired] public LeaveStatus Status { get; set; }
+
+    // Pattern matching: one colour per status
+    private string CssClass => Status switch
+    {
+        LeaveStatus.Pending => "text-bg-warning",
+        LeaveStatus.Approved => "text-bg-success",
+        LeaveStatus.Rejected => "text-bg-danger",
+        LeaveStatus.Cancelled => "text-bg-secondary",
+        _ => "text-bg-light"
+    };
+}
